@@ -7,18 +7,34 @@
     "build": "next build --turbopack",
     "start": "next start",
     "lint": "biome check",
-    "format": "biome format --write"
+    "format": "biome format --write",
+  "prisma:generate": "prisma generate",
+  "prisma:migrate:dev": "prisma migrate dev --name init",
+  "prisma:seed": "node prisma/seed.js"
   },
   "dependencies": {
+    "@emotion/react": "^11.11.0",
+    "@emotion/styled": "^11.11.0",
+    "@mui/icons-material": "^5.14.5",
+    "@mui/material": "^5.14.5",
+    "@prisma/client": "^5.12.0",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.3.1",
+    "formik": "^2.4.0",
+    "jsonwebtoken": "^9.0.0",
+    "next": "15.5.3",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "next": "15.5.3"
+    "yup": "^1.2.0"
   },
   "devDependencies": {
-    "typescript": "^5",
+    "@biomejs/biome": "2.2.0",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@biomejs/biome": "2.2.0"
+    "prisma": "^5.12.0",
+    "typescript": "^5"
   }
 }

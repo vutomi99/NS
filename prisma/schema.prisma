@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model alprlogs {
+  LogID              Int                       @id @default(autoincrement())
+  CameraID           String                    @db.VarChar(100)
+  VehicleID          Int?
+  RegistrationNumber String                    @db.VarChar(20)
+  ConfidenceScore    Decimal                   @db.Decimal(5, 2)
+  Timestamp          DateTime                  @default(now()) @db.Timestamp(0)
+  ImagePath          String?                   @db.VarChar(255)
+  ProcessedStatus    alprlogs_ProcessedStatus? @default(Success)
+  ViolationID        Int?
+  CreatedAt          DateTime                  @default(now()) @db.Timestamp(0)
+  vehicles           vehicles?                 @relation(fields: [VehicleID], references: [VehicleID], onUpdate: Restrict, map: "alprlogs_ibfk_1")
+  violations         violations?               @relation(fields: [ViolationID], references: [ViolationID], onUpdate: Restrict, map: "alprlogs_ibfk_2")
+
+  @@index([VehicleID], map: "VehicleID")
+  @@index([ViolationID], map: "ViolationID")
+  @@index([RegistrationNumber], map: "idx_alprlogs_registration")
+  @@index([Timestamp], map: "idx_alprlogs_timestamp")
+}
+
+model fraudflags {
+  FlagID        Int                     @id @default(autoincrement())
+  PaymentID     Int
+  ReasonFlagged String                  @db.Text
+  DateFlagged   DateTime                @default(now()) @db.Timestamp(0)
+  AdminAction   fraudflags_AdminAction? @default(Pending_Review)
+  AdminNotes    String?                 @db.Text
+  ResolvedAt    DateTime?               @db.Timestamp(0)
+  CreatedAt     DateTime                @default(now()) @db.Timestamp(0)
+  UpdatedAt     DateTime                @default(now()) @db.Timestamp(0)
+  payments      payments                @relation(fields: [PaymentID], references: [PaymentID], onDelete: Cascade, onUpdate: Restrict, map: "fraudflags_ibfk_1")
+
+  @@index([PaymentID], map: "idx_fraudflags_payment")
+}
+
+model notifications {
+  NotificationID Int                @id @default(autoincrement())
+  UserID         String             @db.VarChar(13)
+  Type           notifications_Type
+  Title          String             @db.VarChar(255)
+  Message        String             @db.Text
+  IsRead         Boolean?           @default(false)
+  SentAt         DateTime           @default(now()) @db.Timestamp(0)
+  users          users              @relation(fields: [UserID], references: [UserID], onDelete: Cascade, onUpdate: Restrict, map: "notifications_ibfk_1")
+
+  @@index([SentAt], map: "idx_notifications_sent")
+  @@index([UserID], map: "idx_notifications_user")
+}
+
+model payments {
+  PaymentID        Int                    @id @default(autoincrement())
+  ViolationID      Int
+  AmountPaid       Decimal                @db.Decimal(10, 2)
+  DatePaid         DateTime               @default(now()) @db.Timestamp(0)
+  PaymentMethod    payments_PaymentMethod
+  PaymentReference String                 @unique(map: "PaymentReference") @db.VarChar(100)
+  Status           payments_Status?       @default(Pending)
+  CreatedAt        DateTime               @default(now()) @db.Timestamp(0)
+  fraudflags       fraudflags[]
+  violations       violations             @relation(fields: [ViolationID], references: [ViolationID], onDelete: Cascade, onUpdate: Restrict, map: "payments_ibfk_1")
+
+  @@index([ViolationID], map: "idx_payments_violation")
+}
+
+model roadworthiness {
+  InspectionID       Int                   @id @default(autoincrement())
+  VehicleID          Int
+  InspectionDate     DateTime              @db.Date
+  InspectorID        String                @db.VarChar(13)
+  Status             roadworthiness_Status
+  Notes              String?               @db.Text
+  NextInspectionDate DateTime?             @db.Date
+  CreatedAt          DateTime              @default(now()) @db.Timestamp(0)
+  UpdatedAt          DateTime              @default(now()) @db.Timestamp(0)
+  vehicles           vehicles              @relation(fields: [VehicleID], references: [VehicleID], onDelete: Cascade, onUpdate: Restrict, map: "roadworthiness_ibfk_1")
+  users              users                 @relation(fields: [InspectorID], references: [UserID], onDelete: Cascade, onUpdate: Restrict, map: "roadworthiness_ibfk_2")
+
+  @@index([InspectorID], map: "idx_roadworthiness_inspector")
+  @@index([VehicleID], map: "idx_roadworthiness_vehicle")
+}
+
+model users {
+  UserID         String           @id @db.VarChar(13)
+  FirstName      String           @db.VarChar(100)
+  LastName       String           @db.VarChar(100)
+  Email          String           @db.VarChar(255)
+  Phone          String?          @db.VarChar(15)
+  Role           users_Role
+  PasswordHash   String           @db.VarChar(255)
+  IsActive       Boolean?         @default(true)
+  CreatedAt      DateTime         @default(now()) @db.Timestamp(0)
+  UpdatedAt      DateTime         @default(now()) @db.Timestamp(0)
+  notifications  notifications[]
+  roadworthiness roadworthiness[]
+  vehicles       vehicles[]
+  violations     violations[]
+}
+
+model vehicles {
+  VehicleID          Int                        @id @default(autoincrement())
+  RegistrationNumber String                     @unique(map: "RegistrationNumber") @db.VarChar(20)
+  OwnerID            String                     @db.VarChar(13)
+  Make               String                     @db.VarChar(100)
+  Model              String                     @db.VarChar(100)
+  Year               Int                        @db.Year
+  Color              String?                    @db.VarChar(50)
+  VIN                String?                    @unique(map: "VIN") @db.VarChar(17)
+  RoadworthyStatus   vehicles_RoadworthyStatus? @default(Pending_Inspection)
+  CreatedAt          DateTime                   @default(now()) @db.Timestamp(0)
+  UpdatedAt          DateTime                   @default(now()) @db.Timestamp(0)
+  alprlogs           alprlogs[]
+  roadworthiness     roadworthiness[]
+  users              users                      @relation(fields: [OwnerID], references: [UserID], onDelete: Cascade, onUpdate: Restrict, map: "vehicles_ibfk_1")
+  violations         violations[]
+
+  @@index([OwnerID], map: "idx_vehicles_owner")
+  @@index([RegistrationNumber], map: "idx_vehicles_registration")
+}
+
+model violations {
+  ViolationID      Int                    @id @default(autoincrement())
+  VehicleID        Int
+  OfficerID        String                 @db.VarChar(13)
+  Date             DateTime               @db.DateTime(0)
+  Location         String                 @db.VarChar(255)
+  OffenceType      violations_OffenceType
+  FineAmount       Decimal                @db.Decimal(10, 2)
+  Status           violations_Status?     @default(Unpaid)
+  Description      String?                @db.Text
+  EvidenceImageURL String?                @db.VarChar(500)
+  CreatedAt        DateTime               @default(now()) @db.Timestamp(0)
+  UpdatedAt        DateTime               @default(now()) @db.Timestamp(0)
+  alprlogs         alprlogs[]
+  payments         payments[]
+  vehicles         vehicles               @relation(fields: [VehicleID], references: [VehicleID], onDelete: Cascade, onUpdate: Restrict, map: "violations_ibfk_1")
+  users            users                  @relation(fields: [OfficerID], references: [UserID], onDelete: Cascade, onUpdate: Restrict, map: "violations_ibfk_2")
+
+  @@index([OfficerID], map: "idx_violations_officer")
+  @@index([Status], map: "idx_violations_status")
+  @@index([VehicleID], map: "idx_violations_vehicle")
+}
+
+enum notifications_Type {
+  New_Fine             @map("New Fine")
+  Payment_Confirmation @map("Payment Confirmation")
+  Roadworthiness_Alert @map("Roadworthiness Alert")
+  System_Update        @map("System Update")
+}
+
+enum fraudflags_AdminAction {
+  Pending_Review      @map("Pending Review")
+  Approved
+  Rejected
+  Under_Investigation @map("Under Investigation")
+}
+
+enum payments_PaymentMethod {
+  Credit_Card   @map("Credit Card")
+  Debit_Card    @map("Debit Card")
+  Bank_Transfer @map("Bank Transfer")
+  Cash
+}
+
+enum roadworthiness_Status {
+  Roadworthy
+  Not_Roadworthy @map("Not Roadworthy")
+}
+
+enum users_Role {
+  Traffic_Officer          @map("Traffic Officer")
+  System_Administrator     @map("System Administrator")
+  Roadworthiness_Inspector @map("Roadworthiness Inspector")
+  Government_Authority     @map("Government Authority")
+  Driver
+}
+
+enum violations_OffenceType {
+  Speeding
+  Red_Light_Violation     @map("Red Light Violation")
+  Illegal_Parking         @map("Illegal Parking")
+  Driving_Without_License @map("Driving Without License")
+  Drunk_Driving           @map("Drunk Driving")
+  Other
+}
+
+enum payments_Status {
+  Pending
+  Completed
+  Failed
+  Refunded
+}
+
+enum alprlogs_ProcessedStatus {
+  Success
+  Failed
+  Manual_Review @map("Manual Review")
+}
+
+enum violations_Status {
+  Paid
+  Unpaid
+  Appealed
+  Cancelled
+}
+
+enum vehicles_RoadworthyStatus {
+  Roadworthy
+  Not_Roadworthy     @map("Not Roadworthy")
+  Pending_Inspection @map("Pending Inspection")
+}
