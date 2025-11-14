@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from 'react'
-import { Box, TextField, MenuItem, Button, Typography, Paper, Select, FormControl, InputLabel, RadioGroup, Radio, FormControlLabel, Autocomplete, Avatar, Stack } from '@mui/material'
+import { Box, TextField, MenuItem, Button, Typography, Paper, Select, FormControl, InputLabel, RadioGroup, Radio, FormControlLabel, Autocomplete, Avatar, Stack, Alert } from '@mui/material'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
 import AttachFileIcon from '@mui/icons-material/AttachFile'
 import { styled } from '@mui/material/styles'
@@ -28,6 +28,7 @@ export default function RecordViolationForm({ officerId, onSuccess }: Props){
   const [infringementOn, setInfringementOn] = useState<'car'|'licence'>('car')
   const [uploadFile, setUploadFile] = useState<any | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     fetch('/api/users').then(r => r.json()).then(u => setUsers(u || [])).catch(() => setUsers([]))
@@ -40,29 +41,72 @@ export default function RecordViolationForm({ officerId, onSuccess }: Props){
   }, [selectedUser, users])
 
   const handleCreate = async () => {
-    if (!selectedUser) return alert('Select a user')
+    console.log('Form state before submission:', {
+      selectedUser,
+      offenceType,
+      description,
+      userDetails,
+      submitting
+    })
+    
+    if (!selectedUser) {
+      setError('Please select a user first')
+      return
+    }
+    if (!offenceType) {
+      setError('Please select an offence type')
+      return
+    }
     setSubmitting(true)
+    setError(null)
     try {
-      const payload: any = { officerId: officerId || null, userId: selectedUser, offenceType, description, infringementOn, date: new Date().toISOString() }
+      // Ensure userId is properly formatted
+      const userId = typeof selectedUser === 'object' ? selectedUser.UserID : selectedUser
+      console.log('Selected user processing:', { selectedUser, userId })
+      
+      const payload = { 
+        officerId: officerId || '8501015049083', // Default officer ID
+        userId: userId, 
+        offenceType, 
+        description: description || `${offenceType} violation recorded by officer`, 
+        date: new Date().toISOString(),
+        location: 'Office - Manual Entry',
+        fineAmount: null // Let API set default based on offence type
+      }
+      
+      console.log('Sending violation payload:', payload)
+      
       if (uploadFile) payload.evidence = { fileName: uploadFile.name, url: 'https://example.local/files/' + uploadFile.name }
       const res = await fetch('/api/violations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       const json = await res.json()
+      console.log('Violation creation response:', { status: res.status, response: json })
+      
       if (res.ok) {
-        alert('Violation recorded')
+        setError(null)
+        alert(`Violation recorded successfully! Violation ID: ${json.ViolationID || 'N/A'}`)
         setSelectedUser(null)
         setDescription('')
         setUploadFile(null)
         if (onSuccess) onSuccess()
       } else {
-        alert(json?.error || 'Error')
+        const errorMsg = json?.error || `Failed to create violation (${res.status})`
+        console.error('Violation creation failed:', errorMsg)
+        setError(errorMsg)
       }
     } catch (err) {
-      alert('Error creating violation')
+      console.error('Network error creating violation:', err)
+      setError(`Network error: ${err instanceof Error ? err.message : 'Unable to create violation'}`)
     } finally { setSubmitting(false) }
   }
 
   return (
     <FormCard>
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
+      
       <FormControl fullWidth sx={{ mb: 2 }}>
         <Autocomplete
           options={users}

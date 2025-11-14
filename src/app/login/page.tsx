@@ -115,6 +115,30 @@ export default function LoginPage() {
                   {isSubmitting ? 'Signing in...' : 'Sign in'}
                 </Button>
               </Box>
+
+              {/* Registration Link */}
+              <Box sx={{ mt: 3, textAlign: 'center' }}>
+                <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)', mb: 1 }}>
+                  New vehicle owner?
+                </Typography>
+                <Button
+                  variant="outlined"
+                  fullWidth
+                  onClick={() => router.push('/register')}
+                  sx={{
+                    color: 'rgba(255,255,255,0.9)',
+                    borderColor: 'rgba(255,255,255,0.3)',
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    '&:hover': {
+                      borderColor: 'rgba(255,255,255,0.6)',
+                      backgroundColor: 'rgba(255,255,255,0.05)'
+                    }
+                  }}
+                >
+                  Register Your Vehicle
+                </Button>
+              </Box>
             </Form>
           )}
         </Formik>

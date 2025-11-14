@@ -171,6 +171,78 @@ async function main() {
 
   console.log('\nSeed complete. Credentials (dev only):')
   users.forEach(u => console.log(`  ID: ${u.UserID}  password: ${cleartextPassword}  role: ${u.Role}`))
+  
+  // Seed some demo AI corruption detection data
+  console.log('\nSeeding AI corruption detection demo data...')
+  try {
+    // Create some sample corruption detections
+    const demoDetections = [
+      {
+        TransactionID: 'demo-txn-001',
+        TransactionType: 'Payment_Transaction',
+        OfficerID: '8501015049083',
+        RiskScore: 0.15,
+        AnomalyFactors: JSON.stringify({
+          timeAnomalies: [],
+          patternAnomalies: [],
+          behavioralAnomalies: [],
+          financialAnomalies: [],
+          technicalAnomalies: []
+        }),
+        AIModelVersion: '1.0.0',
+        DetectionStatus: 'Cleared'
+      },
+      {
+        TransactionID: 'demo-txn-002',
+        TransactionType: 'Violation_Recording',
+        OfficerID: '8501015049083',
+        RiskScore: 0.65,
+        AnomalyFactors: JSON.stringify({
+          timeAnomalies: ['Transaction occurred outside normal business hours'],
+          patternAnomalies: [],
+          behavioralAnomalies: [],
+          financialAnomalies: ['Unusually large payment amount'],
+          technicalAnomalies: []
+        }),
+        AIModelVersion: '1.0.0',
+        DetectionStatus: 'Flagged'
+      }
+    ]
+
+    for (const detection of demoDetections) {
+      await prisma.corruption_detection.create({ data: detection })
+    }
+
+    // Create some sample AI audit logs
+    const demoLogs = [
+      {
+        TransactionID: 'demo-txn-001',
+        ActionType: 'Corruption_Scan',
+        UserID: '8501015049083',
+        IPAddress: '192.168.1.1',
+        UserAgent: 'Mozilla/5.0',
+        AIDecisionFactors: JSON.stringify({ riskScore: 0.15, recommendation: 'allow' }),
+        Severity: 'Info'
+      },
+      {
+        TransactionID: 'demo-txn-002',
+        ActionType: 'Corruption_Scan',
+        UserID: '8501015049083',
+        IPAddress: '192.168.1.1',
+        UserAgent: 'Mozilla/5.0',
+        AIDecisionFactors: JSON.stringify({ riskScore: 0.65, recommendation: 'flag' }),
+        Severity: 'Medium'
+      }
+    ]
+
+    for (const log of demoLogs) {
+      await prisma.ai_audit_logs.create({ data: log })
+    }
+
+    console.log('Created demo corruption detection and audit data')
+  } catch (err) {
+    console.error('Error seeding AI demo data:', err.message || err)
+  }
 }
 
 main()

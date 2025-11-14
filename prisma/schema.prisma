@@ -67,6 +67,8 @@ model payments {
   CreatedAt        DateTime               @default(now()) @db.Timestamp(0)
   fraudflags       fraudflags[]
   violations       violations             @relation(fields: [ViolationID], references: [ViolationID], onDelete: Cascade, onUpdate: Restrict, map: "payments_ibfk_1")
+  corruption_detections corruption_detection[]
+  encrypted_keys   encrypted_keys[]
 
   @@index([ViolationID], map: "idx_payments_violation")
 }
@@ -103,6 +105,10 @@ model users {
   roadworthiness roadworthiness[]
   vehicles       vehicles[]
   violations     violations[]
+  corruption_officer corruption_detection[] @relation("CorruptionOfficer")
+  corruption_reviewer corruption_detection[] @relation("CorruptionReviewer") 
+  encrypted_keys_decrypted encrypted_keys[]
+  ai_audit_logs ai_audit_logs[]
 }
 
 model vehicles {
@@ -143,10 +149,80 @@ model violations {
   payments         payments[]
   vehicles         vehicles               @relation(fields: [VehicleID], references: [VehicleID], onDelete: Cascade, onUpdate: Restrict, map: "violations_ibfk_1")
   users            users                  @relation(fields: [OfficerID], references: [UserID], onDelete: Cascade, onUpdate: Restrict, map: "violations_ibfk_2")
+  corruption_detections corruption_detection[]
+  encrypted_keys   encrypted_keys[]
 
   @@index([OfficerID], map: "idx_violations_officer")
   @@index([Status], map: "idx_violations_status")
   @@index([VehicleID], map: "idx_violations_vehicle")
+}
+
+model corruption_detection {
+  DetectionID       Int                              @id @default(autoincrement())
+  TransactionID     String                           @unique @db.VarChar(100)
+  TransactionType   corruption_detection_Type
+  OfficerID         String?                          @db.VarChar(13)
+  PaymentID         Int?
+  ViolationID       Int?
+  RiskScore         Decimal                          @db.Decimal(5, 4)
+  AnomalyFactors    String                           @db.Text
+  AIModelVersion    String                           @db.VarChar(20)
+  DetectionStatus   corruption_detection_Status      @default(Flagged)
+  ReviewedBy        String?                          @db.VarChar(13)
+  ReviewNotes       String?                          @db.Text
+  ReviewedAt        DateTime?                        @db.Timestamp(0)
+  CreatedAt         DateTime                         @default(now()) @db.Timestamp(0)
+  UpdatedAt         DateTime                         @default(now()) @db.Timestamp(0)
+  payments          payments?                        @relation(fields: [PaymentID], references: [PaymentID], onUpdate: Restrict)
+  violations        violations?                      @relation(fields: [ViolationID], references: [ViolationID], onUpdate: Restrict)
+  officer           users?                           @relation("CorruptionOfficer", fields: [OfficerID], references: [UserID], onUpdate: Restrict)
+  reviewer          users?                           @relation("CorruptionReviewer", fields: [ReviewedBy], references: [UserID], onUpdate: Restrict)
+
+  @@index([RiskScore], map: "idx_corruption_risk")
+  @@index([CreatedAt], map: "idx_corruption_created")
+}
+
+model encrypted_keys {
+  KeyID               Int                         @id @default(autoincrement())
+  TransactionID       String                      @unique @db.VarChar(100)
+  PaymentID           Int?
+  ViolationID         Int?
+  EncryptedData       String                      @db.Text
+  QRCodePath          String?                     @db.VarChar(500)
+  EncryptionAlgorithm String                      @default("AES-256-GCM") @db.VarChar(50)
+  KeyDerivationSalt   String                      @db.VarChar(100)
+  InitializationVector String                     @db.VarChar(50)
+  DecryptionRequirements encrypted_keys_Requirements @default(Payment_Verification)
+  IsDecrypted         Boolean                     @default(false)
+  DecryptedAt         DateTime?                   @db.Timestamp(0)
+  DecryptedBy         String?                     @db.VarChar(13)
+  ExpiresAt           DateTime?                   @db.Timestamp(0)
+  CreatedAt           DateTime                    @default(now()) @db.Timestamp(0)
+  payments            payments?                   @relation(fields: [PaymentID], references: [PaymentID], onUpdate: Restrict)
+  violations          violations?                 @relation(fields: [ViolationID], references: [ViolationID], onUpdate: Restrict)
+  decryptor           users?                      @relation(fields: [DecryptedBy], references: [UserID], onUpdate: Restrict)
+
+  @@index([PaymentID], map: "idx_encrypted_payment")
+  @@index([IsDecrypted], map: "idx_encrypted_status")
+  @@index([ExpiresAt], map: "idx_encrypted_expiry")
+}
+
+model ai_audit_logs {
+  AuditID           Int                     @id @default(autoincrement())
+  TransactionID     String                  @db.VarChar(100)
+  ActionType        ai_audit_logs_Action
+  UserID            String?                 @db.VarChar(13)
+  IPAddress         String?                 @db.VarChar(45)
+  UserAgent         String?                 @db.VarChar(500)
+  RequestData       String?                 @db.Text
+  ResponseData      String?                 @db.Text
+  AIDecisionFactors String?                 @db.Text
+  Timestamp         DateTime                @default(now()) @db.Timestamp(0)
+  Severity          ai_audit_logs_Severity  @default(Info)
+  users             users?                  @relation(fields: [UserID], references: [UserID], onUpdate: Restrict)
+
+  @@index([TransactionID], map: "idx_audit_transaction")
+  @@index([Timestamp], map: "idx_audit_timestamp")
 }
 
 enum notifications_Type {
@@ -216,4 +292,47 @@ enum vehicles_RoadworthyStatus {
   Roadworthy
   Not_Roadworthy     @map("Not Roadworthy")
   Pending_Inspection @map("Pending Inspection")
+}
+
+enum corruption_detection_Type {
+  Payment_Transaction     @map("Payment Transaction")
+  Violation_Recording     @map("Violation Recording")
+  Fine_Modification       @map("Fine Modification")
+  User_Action            @map("User Action")
+  System_Access          @map("System Access")
+  Data_Manipulation      @map("Data Manipulation")
+}
+
+enum corruption_detection_Status {
+  Flagged
+  Under_Review           @map("Under Review")
+  Cleared
+  Confirmed_Corruption   @map("Confirmed Corruption")
+  False_Positive         @map("False Positive")
+}
+
+enum encrypted_keys_Requirements {
+  Payment_Verification   @map("Payment Verification")
+  Admin_Authorization    @map("Admin Authorization")
+  Multi_Factor_Auth      @map("Multi Factor Auth")
+  Time_Lock             @map("Time Lock")
+}
+
+enum ai_audit_logs_Action {
+  Key_Generation        @map("Key Generation")
+  Key_Decryption        @map("Key Decryption")
+  Corruption_Scan       @map("Corruption Scan")
+  Payment_Verification  @map("Payment Verification")
+  Admin_Override        @map("Admin Override")
+  System_Login          @map("System Login")
+  Data_Access           @map("Data Access")
+  QR_Code_Generation    @map("QR Code Generation")
+}
+
+enum ai_audit_logs_Severity {
+  Critical
+  High
+  Medium
+  Low
+  Info
 }
