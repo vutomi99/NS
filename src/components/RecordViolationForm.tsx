@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from 'react'
-import { Box, TextField, MenuItem, Button, Typography, Paper, Select, FormControl, InputLabel, RadioGroup, Radio, FormControlLabel, Autocomplete, Avatar, Stack, Alert } from '@mui/material'
+import { Box, TextField, MenuItem, Button, Typography, Paper, Select, FormControl, InputLabel, RadioGroup, Radio, FormControlLabel, Autocomplete, Avatar, Stack, Alert, Snackbar } from '@mui/material'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
 import AttachFileIcon from '@mui/icons-material/AttachFile'
 import { styled } from '@mui/material/styles'
@@ -19,12 +19,31 @@ type Props = {
   onSuccess?: () => void
 }
 
+// Helper function to get default fine amounts based on offence type
+const getDefaultFineAmount = (offenceType: string): number => {
+  const defaultFines: Record<string, number> = {
+    'Speeding': 500,
+    'Red_Light_Violation': 800,
+    'Illegal_Parking': 300,
+    'Driving_Without_License': 1000,
+    'Drunk_Driving': 2000,
+    'Other': 400
+  }
+  return defaultFines[offenceType] || 500
+}
+
 export default function RecordViolationForm({ officerId, onSuccess }: Props){
   const [users, setUsers] = useState<any[]>([])
   const [selectedUser, setSelectedUser] = useState<any | null>(null)
   const [userDetails, setUserDetails] = useState<any>(null)
+  const [userVehicles, setUserVehicles] = useState<any[]>([])
+  const [selectedVehicle, setSelectedVehicle] = useState<any | null>(null)
+  const [alert, setAlert] = useState<{type: 'success' | 'error', message: string} | null>(null)
+  const [showAlert, setShowAlert] = useState(false)
   const [offenceType, setOffenceType] = useState('Speeding')
   const [description, setDescription] = useState('')
+  const [fineAmount, setFineAmount] = useState<number | null>(null)
+  const [location, setLocation] = useState('Office - Manual Entry')
   const [infringementOn, setInfringementOn] = useState<'car'|'licence'>('car')
   const [uploadFile, setUploadFile] = useState<any | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -66,12 +85,13 @@ export default function RecordViolationForm({ officerId, onSuccess }: Props){
       
       const payload = { 
         officerId: officerId || '8501015049083', // Default officer ID
-        userId: userId, 
+        userId: userId,
+        vehicleId: selectedVehicle?.VehicleID,
         offenceType, 
         description: description || `${offenceType} violation recorded by officer`, 
         date: new Date().toISOString(),
         location: 'Office - Manual Entry',
-        fineAmount: null // Let API set default based on offence type
+        fineAmount: fineAmount || getDefaultFineAmount(offenceType)
       }
       
       console.log('Sending violation payload:', payload)
@@ -83,19 +103,48 @@ export default function RecordViolationForm({ officerId, onSuccess }: Props){
       
       if (res.ok) {
         setError(null)
-        alert(`Violation recorded successfully! Violation ID: ${json.ViolationID || 'N/A'}`)
+        
+        // Reset form
         setSelectedUser(null)
+        setSelectedVehicle(null)
+        setUserVehicles([])
         setDescription('')
         setUploadFile(null)
+        setOffenceType('Speeding')
+        setFineAmount(null)
+        setLocation('Office - Manual Entry')
+        
+        // Show success alert
+        setAlert({
+          type: 'success',
+          message: `Violation recorded successfully! Violation ID: ${json.ViolationID || 'N/A'}. User has been notified.`
+        })
+        setShowAlert(true)
+        
         if (onSuccess) onSuccess()
       } else {
         const errorMsg = json?.error || `Failed to create violation (${res.status})`
         console.error('Violation creation failed:', errorMsg)
         setError(errorMsg)
+        
+        // Show error alert
+        setAlert({
+          type: 'error',
+          message: `Failed to create violation: ${errorMsg}`
+        })
+        setShowAlert(true)
       }
     } catch (err) {
       console.error('Network error creating violation:', err)
-      setError(`Network error: ${err instanceof Error ? err.message : 'Unable to create violation'}`)
+      const errorMsg = `Network error: ${err instanceof Error ? err.message : 'Unable to create violation'}`
+      setError(errorMsg)
+      
+      // Show error alert
+      setAlert({
+        type: 'error',
+        message: 'Network error occurred while creating violation. Please try again.'
+      })
+      setShowAlert(true)
     } finally { setSubmitting(false) }
   }
 
@@ -113,15 +162,18 @@ export default function RecordViolationForm({ officerId, onSuccess }: Props){
           getOptionLabel={(opt: any) => `${opt.UserID} — ${opt.FirstName} ${opt.LastName}`}
           value={selectedUser}
           onChange={(_e, v) => setSelectedUser(v)}
-          renderOption={(props, option) => (
-            <Box component="li" {...props} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-              <Avatar sx={{ width: 28, height: 28 }}>{(option.FirstName || '?')[0]}</Avatar>
-              <Box>
-                <Typography variant="body2">{option.FirstName} {option.LastName}</Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>{option.UserID}</Typography>
+          renderOption={(props, option) => {
+            const { key, ...otherProps } = props
+            return (
+              <Box component="li" key={key} {...otherProps} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                <Avatar sx={{ width: 28, height: 28 }}>{(option.FirstName || '?')[0]}</Avatar>
+                <Box>
+                  <Typography variant="body2">{option.FirstName} {option.LastName}</Typography>
+                  <Typography variant="caption" color="text.secondary">ID: {option.UserID}</Typography>
+                </Box>
               </Box>
-            </Box>
-          )}
+            )
+          }}
           renderInput={(params) => <TextField {...params} label="Search user by name or ID" />}
         />
       </FormControl>
@@ -137,6 +189,40 @@ export default function RecordViolationForm({ officerId, onSuccess }: Props){
         </Box>
       )}
 
+      {/* Vehicle Selection */}
+      {userVehicles.length > 0 && (
+        <FormControl fullWidth sx={{ mb: 2 }}>
+          <InputLabel id="vehicle-select">Select Vehicle</InputLabel>
+          <Select 
+            labelId="vehicle-select" 
+            value={selectedVehicle?.VehicleID || ''} 
+            label="Select Vehicle" 
+            onChange={(e) => {
+              const vehicle = userVehicles.find(v => v.VehicleID === e.target.value)
+              setSelectedVehicle(vehicle)
+            }}
+          >
+            {userVehicles.map((vehicle) => (
+              <MenuItem key={vehicle.VehicleID} value={vehicle.VehicleID}>
+                {vehicle.RegistrationNumber} - {vehicle.Make} {vehicle.Model} ({vehicle.Year})
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+      )}
+
+      {selectedVehicle && (
+        <Box sx={{ mb: 2, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}>
+          <Typography variant="subtitle2">Selected Vehicle:</Typography>
+          <Typography variant="body2">
+            <strong>{selectedVehicle.RegistrationNumber}</strong> - {selectedVehicle.Make} {selectedVehicle.Model} ({selectedVehicle.Year})
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Color: {selectedVehicle.Color || 'Not specified'}
+          </Typography>
+        </Box>
+      )}
+
       <FormControl fullWidth sx={{ mb: 2 }}>
         <InputLabel id="offence-select">Offence Type</InputLabel>
         <Select labelId="offence-select" value={offenceType} label="Offence Type" onChange={(e) => setOffenceType(e.target.value)}>
@@ -148,6 +234,19 @@ export default function RecordViolationForm({ officerId, onSuccess }: Props){
           <MenuItem value="Other">Other</MenuItem>
         </Select>
       </FormControl>
+
+      {/* Fine Amount */}
+      <TextField
+        fullWidth
+        label="Fine Amount (R)"
+        type="number"
+        value={fineAmount || ''}
+        onChange={(e) => setFineAmount(e.target.value ? Number(e.target.value) : null)}
+        placeholder="e.g. 500"
+        helperText="Enter the fine amount in Rands. Leave empty for default amount based on offence type."
+        inputProps={{ min: 0, max: 50000, step: 50 }}
+        sx={{ mb: 2 }}
+      />
 
   <TextField fullWidth multiline minRows={3} value={description} onChange={(e) => setDescription(e.target.value)} label="Description / Notes" sx={{ mb: 2 }} placeholder="Describe the offence, location, speed recorded, camera ID, or any witness details" />
 
@@ -164,9 +263,25 @@ export default function RecordViolationForm({ officerId, onSuccess }: Props){
       </Box>
 
       <Stack direction="row" spacing={2} justifyContent="flex-end">
-        <Button variant="text" onClick={() => { setSelectedUser(null); setDescription(''); setUploadFile(null) }}>Reset</Button>
+        <Button variant="text" onClick={() => { setSelectedUser(null); setDescription(''); setUploadFile(null); setFineAmount(null); setLocation('Office - Manual Entry'); setOffenceType('Speeding') }}>Reset</Button>
         <Button variant="contained" disabled={submitting || !selectedUser} onClick={handleCreate}>{submitting ? 'Saving…' : 'Create Violation'}</Button>
       </Stack>
+      
+      {/* Alert Snackbar */}
+      <Snackbar 
+        open={showAlert} 
+        autoHideDuration={6000} 
+        onClose={() => setShowAlert(false)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+      >
+        <Alert 
+          onClose={() => setShowAlert(false)} 
+          severity={alert?.type || 'info'} 
+          sx={{ width: '100%' }}
+        >
+          {alert?.message}
+        </Alert>
+      </Snackbar>
     </FormCard>
   )
 }

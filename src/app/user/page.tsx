@@ -220,27 +220,27 @@ export default function UserDashboard() {
                   
                   <ListItemText
                     primary={
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography variant="subtitle1">
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '1.1rem', fontWeight: 500 }}>
                           {notification.Title}
-                        </Typography>
+                        </span>
                         {notification.violationData?.isPaid ? (
                           <Chip label="PAID" color="success" size="small" />
                         ) : (
                           <Chip label="UNPAID" color="error" size="small" />
                         )}
-                      </Box>
+                      </span>
                     }
                     secondary={
-                      <Box>
-                        <Typography variant="body2" color="text.secondary">
+                      <span>
+                        <span style={{ display: 'block', marginBottom: '4px' }}>
                           {notification.Message}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
+                        </span>
+                        <span style={{ display: 'block', fontSize: '0.75rem', opacity: 0.7 }}>
                           {new Date(notification.SentAt).toLocaleDateString()} - 
                           Transaction ID: {notification.violationData?.transactionId}
-                        </Typography>
-                      </Box>
+                        </span>
+                      </span>
                     }
                   />
                   

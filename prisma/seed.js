@@ -213,7 +213,7 @@ async function main() {
       await prisma.corruption_detection.create({ data: detection })
     }
 
-    // Create some sample AI audit logs
+    
     const demoLogs = [
       {
         TransactionID: 'demo-txn-001',

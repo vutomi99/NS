@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     // Get user's notifications from the notifications table
     const notifications = await prisma.notifications.findMany({
       where: {
-        UserID: Number(userId)
+        UserID: userId // Keep as string since schema expects String
       },
       orderBy: {
         SentAt: 'desc'
@@ -22,39 +22,37 @@ export async function GET(request: Request) {
     const formattedNotifications = notifications.map((notification: any) => {
       let violationData = null
       
-      // Parse metadata if it exists
-      if (notification.Metadata) {
-        try {
-          const metadata = JSON.parse(notification.Metadata)
-          violationData = {
-            transactionId: metadata.transactionId || `TXN-${notification.NotificationID}`,
-            amount: metadata.amount || 500,
-            location: metadata.location || 'Unknown location',
-            offenceType: metadata.offenceType || 'Traffic violation',
-            canPay: metadata.canPay !== false, // Default to true unless explicitly false
-            isPaid: metadata.isPaid === true   // Default to false unless explicitly true
-          }
-        } catch (e) {
-          // Fallback for notifications without proper metadata
-          violationData = {
-            transactionId: `TXN-${notification.NotificationID}`,
-            amount: 500,
-            location: 'Unknown location',
-            offenceType: 'Traffic violation',
-            canPay: true,
-            isPaid: false
-          }
-        }
-      } else {
-        // Fallback for notifications without metadata
-        violationData = {
-          transactionId: `TXN-${notification.NotificationID}`,
-          amount: 500,
-          location: 'Unknown location', 
-          offenceType: 'Traffic violation',
-          canPay: true,
-          isPaid: false
-        }
+      // Extract violation data from notification message and title
+      const extractAmountFromMessage = (message: string) => {
+        const match = message.match(/R(\d+)/)
+        return match ? parseInt(match[1]) : 500
+      }
+      
+      const extractTransactionId = (message: string) => {
+        const match = message.match(/Transaction ID: ([A-Z0-9\-a-z]+)/)
+        return match ? match[1] : `TXN-${notification.NotificationID}`
+      }
+      
+      const extractOffenceType = (title: string) => {
+        const match = title.match(/New Traffic Violation - (.+)/)
+        return match ? match[1] : 'Traffic violation'
+      }
+      
+      const extractLocation = (message: string) => {
+        const match = message.match(/at (.+)\. Fine amount:/)
+        return match ? match[1] : 'Unknown location'
+      }
+      
+      const isPaid = notification.Message.includes('Status: PAID') || notification.Message.includes('Payment completed')
+      
+      violationData = {
+        violationId: `NOTIF_${notification.NotificationID}`, // Use notification ID as violation identifier
+        transactionId: extractTransactionId(notification.Message),
+        amount: extractAmountFromMessage(notification.Message),
+        location: extractLocation(notification.Message),
+        offenceType: extractOffenceType(notification.Title),
+        canPay: !isPaid, // Can only pay if not already paid
+        isPaid: isPaid
       }
 
       return {
@@ -101,9 +99,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true }, { status: 201 })
   } catch (err) {
     console.error(err)
-    return NextResponse.json({ error: 'internal' }, { status: 500
+    return NextResponse.json({ error: 'internal' }, { status: 500 })
+  }
 }
-
 
 export async function PUT(request: Request) {
   const body = await request.json()

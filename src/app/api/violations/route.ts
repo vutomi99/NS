@@ -65,15 +65,24 @@ export async function POST(request: Request) {
 
   try {
     if (prisma) {
-      // Try to resolve vehicle if plate provided
+      // Try to resolve vehicle ID - prioritize explicitly provided vehicleId
       let vehicleId = null
-      if (body.plate) {
+      if (body.vehicleId) {
+        vehicleId = Number(body.vehicleId)
+      } else if (body.plate) {
         const v = await prisma.vehicles.findUnique({ where: { RegistrationNumber: body.plate } })
         vehicleId = v ? v.VehicleID : null
       } else if (body.userId) {
         // If userId provided, try to find their first vehicle
         const userVehicle = await prisma.vehicles.findFirst({ where: { OwnerID: body.userId } })
         vehicleId = userVehicle ? userVehicle.VehicleID : null
+      }
+
+      // Ensure we have a valid vehicle for the violation
+      if (!vehicleId) {
+        return NextResponse.json({ 
+          error: 'No valid vehicle found. Please select a vehicle or provide valid registration number.' 
+        }, { status: 400 })
       }
 
       // Default fine amounts based on offence type
@@ -86,10 +95,6 @@ export async function POST(request: Request) {
         'Other': 500
       }
       const fineAmount = body.fineAmount || defaultFines[body.offenceType as keyof typeof defaultFines] || 500
-
-      if (!vehicleId) {
-        return NextResponse.json({ error: 'No vehicle found for the selected user. Please register a vehicle first.' }, { status: 400 })
-      }
 
       const created = await prisma.violations.create({ data: {
         VehicleID: vehicleId,
@@ -109,21 +114,14 @@ export async function POST(request: Request) {
           // Generate a transaction ID for the violation
           const transactionId = `TXN-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
           
+          const notificationMessage = `You have been issued a fine for ${body.offenceType} at ${body.location || 'recorded location'}. Fine amount: R${body.fineAmount || 500}. Transaction ID: ${transactionId}`
+          
           await prisma.notifications.create({ 
             data: { 
-              UserID: body.userId, 
+              UserID: body.userId, // Keep as string since schema expects String
               Type: 'New_Fine', 
               Title: `New Traffic Violation - ${body.offenceType}`, 
-              Message: `You have been issued a fine for ${body.offenceType} at ${body.location || 'recorded location'}. Fine amount: R${body.fineAmount || 500}. Transaction ID: ${transactionId}`,
-              Metadata: JSON.stringify({
-                violationId: created.ViolationID,
-                transactionId: transactionId,
-                amount: fineAmount,
-                location: body.location || 'recorded location',
-                offenceType: body.offenceType,
-                canPay: true,
-                isPaid: false
-              })
+              Message: notificationMessage
             } 
           })
         } catch (e) {

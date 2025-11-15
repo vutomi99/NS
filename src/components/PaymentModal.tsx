@@ -219,7 +219,7 @@ export default function PaymentModal({ open, onClose, violation, onPaymentSucces
               </FormControl>
             </Box>
 
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 2 }}>
+            <Box component="form" noValidate sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 2 }}>
               <TextField
                 fullWidth
                 label="Card Holder Name"
