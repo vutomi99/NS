@@ -8,6 +8,75 @@ try {
   // noop
 }
 
+// Fraud detection function
+async function createFraudDetectionRecord(data: {
+  transactionId: string;
+  transactionType: string;
+  officerId: string;
+  amount: number;
+  location: string;
+  time: Date;
+}) {
+  if (!prisma) return;
+
+  try {
+    // Basic fraud detection logic
+    const anomalyFactors: any = {
+      timeAnomalies: [],
+      patternAnomalies: [],
+      behavioralAnomalies: [],
+      financialAnomalies: [],
+      technicalAnomalies: []
+    };
+
+    let riskScore = 0.1; // Base risk score
+
+    // Check time anomalies (outside business hours)
+    const hour = data.time.getHours();
+    if (hour < 8 || hour > 18) {
+      anomalyFactors.timeAnomalies.push('Transaction occurred outside normal business hours');
+      riskScore += 0.3;
+    }
+
+    // Check for unusually high fine amounts
+    if (data.amount > 1500) {
+      anomalyFactors.financialAnomalies.push('Unusually high fine amount detected');
+      riskScore += 0.2;
+    }
+
+    // Check location patterns
+    if (data.location.includes('Office') || data.location.includes('Manual')) {
+      riskScore += 0.1; // Manual entries have slightly higher risk
+    }
+
+    // Determine detection status based on risk score
+    let detectionStatus = 'Cleared';
+    if (riskScore >= 0.6) {
+      detectionStatus = 'Flagged';
+    } else if (riskScore >= 0.4) {
+      detectionStatus = 'Under_Review';
+    }
+
+    // Create the fraud detection record
+    await prisma.corruption_detection.create({
+      data: {
+        TransactionID: data.transactionId,
+        TransactionType: data.transactionType,
+        OfficerID: data.officerId,
+        RiskScore: riskScore,
+        AnomalyFactors: JSON.stringify(anomalyFactors),
+        AIModelVersion: '1.0.0',
+        DetectionStatus: detectionStatus
+      }
+    });
+
+    console.log(`Fraud detection record created for transaction ${data.transactionId} with risk score ${riskScore}`);
+  } catch (error) {
+    console.error('Error creating fraud detection record:', error);
+    throw error;
+  }
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url)
   const ownerId = url.searchParams.get('ownerId')
@@ -124,6 +193,21 @@ export async function POST(request: Request) {
               Message: notificationMessage
             } 
           })
+
+          // Create fraud detection record for this transaction
+          try {
+            await createFraudDetectionRecord({
+              transactionId: transactionId,
+              transactionType: 'Violation_Recording',
+              officerId: body.officerId || '8501015049083',
+              amount: fineAmount,
+              location: body.location || 'Recorded at office',
+              time: new Date()
+            })
+          } catch (fraudDetectionError) {
+            console.error('Fraud detection record creation failed:', fraudDetectionError)
+            // Continue with violation creation even if fraud detection fails
+          }
         } catch (e) {
           console.error('notification create error', e)
         }

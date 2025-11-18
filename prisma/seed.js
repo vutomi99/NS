@@ -94,8 +94,7 @@ async function main() {
       Year: 2019,
       Color: 'Grey',
       VIN: '3N1CN7AP6KL123456'
-    }
-    ,
+    },
     {
       RegistrationNumber: 'DV 99 LM GP',
       OwnerID: '9004045049083',
@@ -104,6 +103,43 @@ async function main() {
       Year: 2021,
       Color: 'Red',
       VIN: 'KMHCT4AE0MU123456'
+    },
+    // Additional vehicles for other public users
+    {
+      RegistrationNumber: 'LP 56 TK GP',
+      OwnerID: '9105055059083', // Lena Public
+      Make: 'Kia',
+      Model: 'Rio',
+      Year: 2020,
+      Color: 'White',
+      VIN: 'KNDJN2A26L7123456'
+    },
+    {
+      RegistrationNumber: 'MH 78 RD GP',
+      OwnerID: '9206066069083', // Mohit Public
+      Make: 'Suzuki',
+      Model: 'Swift',
+      Year: 2019,
+      Color: 'Blue',
+      VIN: 'JS2YB7A55K6123456'
+    },
+    {
+      RegistrationNumber: 'AS 91 PQ GP',
+      OwnerID: '9307077079083', // Aisha Public
+      Make: 'Renault',
+      Model: 'Sandero',
+      Year: 2018,
+      Color: 'Silver',
+      VIN: 'VF1SD3G0355123456'
+    },
+    {
+      RegistrationNumber: 'LN 23 MX GP',
+      OwnerID: '9105055059083', // Lena Public - second car
+      Make: 'Datsun',
+      Model: 'Go',
+      Year: 2017,
+      Color: 'Red',
+      VIN: 'MDHAJ11A4J0123456'
     }
   ]
 
@@ -117,7 +153,8 @@ async function main() {
           Model: v.Model,
           Year: v.Year,
           Color: v.Color,
-          VIN: v.VIN
+          VIN: v.VIN,
+          RoadworthyStatus: 'Pending_Inspection' // Ensure valid enum value
         },
         create: {
           RegistrationNumber: v.RegistrationNumber,
@@ -126,7 +163,8 @@ async function main() {
           Model: v.Model,
           Year: v.Year,
           Color: v.Color,
-          VIN: v.VIN
+          VIN: v.VIN,
+          RoadworthyStatus: 'Pending_Inspection' // Ensure valid enum value
         }
       })
       console.log(`Upserted vehicle ${v.RegistrationNumber} (owner ${v.OwnerID})`)
@@ -199,13 +237,43 @@ async function main() {
         RiskScore: 0.65,
         AnomalyFactors: JSON.stringify({
           timeAnomalies: ['Transaction occurred outside normal business hours'],
-          patternAnomalies: [],
+          patternAnomalies: ['Multiple violations recorded in short time period'],
           behavioralAnomalies: [],
-          financialAnomalies: ['Unusually large payment amount'],
+          financialAnomalies: ['Unusually high fine amount detected'],
           technicalAnomalies: []
         }),
         AIModelVersion: '1.0.0',
         DetectionStatus: 'Flagged'
+      },
+      {
+        TransactionID: 'demo-txn-003',
+        TransactionType: 'Fine_Modification',
+        OfficerID: '8001015009083',
+        RiskScore: 0.85,
+        AnomalyFactors: JSON.stringify({
+          timeAnomalies: ['Modified after business hours'],
+          patternAnomalies: ['Frequent fine reductions by same officer'],
+          behavioralAnomalies: ['Officer modifying own issued violations'],
+          financialAnomalies: ['Significant reduction without proper justification'],
+          technicalAnomalies: []
+        }),
+        AIModelVersion: '1.0.0',
+        DetectionStatus: 'Flagged'
+      },
+      {
+        TransactionID: 'demo-txn-004',
+        TransactionType: 'Payment_Transaction',
+        OfficerID: '8501015049083',
+        RiskScore: 0.42,
+        AnomalyFactors: JSON.stringify({
+          timeAnomalies: [],
+          patternAnomalies: ['Unusual payment processing pattern'],
+          behavioralAnomalies: [],
+          financialAnomalies: [],
+          technicalAnomalies: ['Multiple IP address changes during transaction']
+        }),
+        AIModelVersion: '1.0.0',
+        DetectionStatus: 'Under_Review'
       }
     ]
 
@@ -242,6 +310,123 @@ async function main() {
     console.log('Created demo corruption detection and audit data')
   } catch (err) {
     console.error('Error seeding AI demo data:', err.message || err)
+  }
+
+  // Seed fine modifications data
+  console.log('\nSeeding fine modifications demo data...')
+  try {
+    // Get some violations to create modifications for
+    const violations = await prisma.violations.findMany({
+      take: 2,
+      orderBy: { ViolationID: 'desc' }
+    })
+
+    if (violations.length > 0) {
+      const fineModifications = [
+        {
+          ViolationID: violations[0].ViolationID,
+          ModifierID: '8001015009083', // Admin user  
+          OriginalAmount: violations[0].FineAmount,
+          NewAmount: violations[0].FineAmount * 0.5, // 50% reduction
+          ReasonCode: 'Hardship_Case',
+          Justification: 'Driver has clean record, applying hardship reduction',
+          Status: 'Approved',
+          ApprovedBy: '8001015009083',
+          ReviewNotes: 'Approved due to clean driving record'
+        }
+      ]
+
+      if (violations.length > 1) {
+        fineModifications.push({
+          ViolationID: violations[1].ViolationID,
+          ModifierID: '8501015049083', // Officer
+          OriginalAmount: violations[1].FineAmount,
+          NewAmount: violations[1].FineAmount * 0.75, // 25% reduction
+          ReasonCode: 'Administrative_Error',
+          Justification: 'Minor administrative correction needed',
+          Status: 'Pending_Review',
+          ApprovedBy: null,
+          ReviewNotes: null
+        })
+      }
+
+      for (const mod of fineModifications) {
+        await prisma.fine_modifications.create({ data: mod })
+      }
+
+      console.log('Created fine modifications demo data')
+    }
+  } catch (err) {
+    console.error('Error seeding fine modifications:', err.message || err)
+  }
+
+  // Seed inspection alerts data
+  console.log('\\nSeeding inspection alerts demo data...')
+  try {
+    // Get some vehicles to create inspection alerts for
+    const vehicles = await prisma.vehicles.findMany({
+      take: 3,
+      orderBy: { VehicleID: 'desc' }
+    })
+
+    if (vehicles.length > 0) {
+      const inspectionAlerts = [
+        {
+          VehicleID: vehicles[0].VehicleID,
+          AlertType: 'Expired_Inspection',
+          Priority: 'High',
+          Message: 'Vehicle inspection expired 45 days ago',
+          ActionRequired: 'Schedule immediate inspection',
+          Status: 'Active'
+        },
+        {
+          VehicleID: vehicles[1] ? vehicles[1].VehicleID : vehicles[0].VehicleID,
+          AlertType: 'Failed_Inspection',
+          Priority: 'Critical',
+          Message: 'Vehicle failed roadworthiness inspection - brakes defective',
+          ActionRequired: 'Repair brakes and re-inspect before road use',
+          Status: 'Active'
+        }
+      ]
+
+      if (vehicles.length > 2) {
+        inspectionAlerts.push({
+          VehicleID: vehicles[2].VehicleID,
+          AlertType: 'Critical_Safety_Issue',
+          Priority: 'Critical',
+          Message: 'Critical safety issue detected - suspension failure',
+          ActionRequired: 'Immediate repair required before road use',
+          Status: 'Active'
+        })
+      }
+
+      for (const alert of inspectionAlerts) {
+        await prisma.inspection_alerts.create({ data: alert })
+      }
+
+      console.log('Created inspection alerts demo data')
+    }
+  } catch (err) {
+    console.error('Error seeding inspection alerts:', err.message || err)
+  }
+
+  // Cleanup any invalid RoadworthyStatus values
+  console.log('\nCleaning up invalid roadworthy status values...')
+  try {
+    const updatedCount = await prisma.vehicles.updateMany({
+      where: {
+        OR: [
+          { RoadworthyStatus: null },
+          // Add any other invalid status values that might exist
+        ]
+      },
+      data: {
+        RoadworthyStatus: 'Pending_Inspection'
+      }
+    })
+    console.log(`Updated ${updatedCount.count} vehicles with invalid status values`)
+  } catch (err) {
+    console.error('Error cleaning up roadworthy status:', err.message || err)
   }
 }
 

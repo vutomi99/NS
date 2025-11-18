@@ -85,6 +85,7 @@ model roadworthiness {
   UpdatedAt          DateTime              @default(now()) @db.Timestamp(0)
   vehicles           vehicles              @relation(fields: [VehicleID], references: [VehicleID], onDelete: Cascade, onUpdate: Restrict, map: "roadworthiness_ibfk_1")
   users              users                 @relation(fields: [InspectorID], references: [UserID], onDelete: Cascade, onUpdate: Restrict, map: "roadworthiness_ibfk_2")
+  inspection_alerts  inspection_alerts[]
 
   @@index([InspectorID], map: "idx_roadworthiness_inspector")
   @@index([VehicleID], map: "idx_roadworthiness_vehicle")
@@ -109,6 +110,9 @@ model users {
   corruption_reviewer corruption_detection[] @relation("CorruptionReviewer") 
   encrypted_keys_decrypted encrypted_keys[]
   ai_audit_logs ai_audit_logs[]
+  fine_modifications_modifier fine_modifications[] @relation("FineModifier")
+  fine_modifications_approver fine_modifications[] @relation("FineApprover")
+  inspection_alerts_officer inspection_alerts[] @relation("AlertOfficer")
 }
 
 model vehicles {
@@ -127,6 +131,7 @@ model vehicles {
   roadworthiness     roadworthiness[]
   users              users                      @relation(fields: [OwnerID], references: [UserID], onDelete: Cascade, onUpdate: Restrict, map: "vehicles_ibfk_1")
   violations         violations[]
+  inspection_alerts  inspection_alerts[]
 
   @@index([OwnerID], map: "idx_vehicles_owner")
   @@index([RegistrationNumber], map: "idx_vehicles_registration")
@@ -151,6 +156,7 @@ model violations {
   users            users                  @relation(fields: [OfficerID], references: [UserID], onDelete: Cascade, onUpdate: Restrict, map: "violations_ibfk_2")
   corruption_detections corruption_detection[]
   encrypted_keys   encrypted_keys[]
+  fine_modifications fine_modifications[]
 
   @@index([OfficerID], map: "idx_violations_officer")
   @@index([Status], map: "idx_violations_status")
@@ -223,6 +229,70 @@ model ai_audit_logs {
 
   @@index([TransactionID], map: "idx_audit_transaction")
   @@index([Timestamp], map: "idx_audit_timestamp")
+}
+
+model analytics_data {
+  AnalyticsID       Int                     @id @default(autoincrement())
+  DataType          analytics_data_Type
+  Location          String?                 @db.VarChar(255)
+  TimeframeStart    DateTime                @db.DateTime(0)
+  TimeframeEnd      DateTime                @db.DateTime(0)
+  ViolationCount    Int                     @default(0)
+  TotalFines        Decimal                 @default(0) @db.Decimal(15, 2)
+  OffenseTypes      String?                 @db.Text
+  HotspotCoordinates String?               @db.VarChar(100)
+  Severity          analytics_data_Severity @default(Medium)
+  CreatedAt         DateTime                @default(now()) @db.Timestamp(0)
+  UpdatedAt         DateTime                @default(now()) @db.Timestamp(0)
+
+  @@index([Location], map: "idx_analytics_location")
+  @@index([DataType], map: "idx_analytics_type")
+  @@index([TimeframeStart], map: "idx_analytics_timeframe")
+}
+
+model fine_modifications {
+  ModificationID    Int                           @id @default(autoincrement())
+  ViolationID       Int
+  ModifierID        String                        @db.VarChar(13)
+  OriginalAmount    Decimal                       @db.Decimal(10, 2)
+  NewAmount         Decimal                       @db.Decimal(10, 2)
+  ReasonCode        fine_modifications_Reason
+  Justification     String?                       @db.Text
+  ApprovedBy        String?                       @db.VarChar(13)
+  Status            fine_modifications_Status    @default(Pending_Review)
+  DetectionFlags    String?                       @db.Text
+  ReviewNotes       String?                       @db.Text
+  CreatedAt         DateTime                      @default(now()) @db.Timestamp(0)
+  UpdatedAt         DateTime                      @default(now()) @db.Timestamp(0)
+  violations        violations                    @relation(fields: [ViolationID], references: [ViolationID], onDelete: Cascade, onUpdate: Restrict)
+  modifier          users                         @relation("FineModifier", fields: [ModifierID], references: [UserID], onUpdate: Restrict)
+  approver          users?                        @relation("FineApprover", fields: [ApprovedBy], references: [UserID], onUpdate: Restrict)
+
+  @@index([ViolationID], map: "idx_fine_mod_violation")
+  @@index([ModifierID], map: "idx_fine_mod_modifier")
+  @@index([Status], map: "idx_fine_mod_status")
+}
+
+model inspection_alerts {
+  AlertID           Int                        @id @default(autoincrement())
+  VehicleID         Int
+  InspectionID      Int?
+  AlertType         inspection_alerts_Type
+  Priority          inspection_alerts_Priority @default(Medium)
+  Message           String                     @db.Text
+  ActionRequired    String?                    @db.Text
+  AssignedOfficer   String?                    @db.VarChar(13)
+  Status            inspection_alerts_Status  @default(Active)
+  ResolvedAt        DateTime?                  @db.Timestamp(0)
+  CreatedAt         DateTime                   @default(now()) @db.Timestamp(0)
+  UpdatedAt         DateTime                   @default(now()) @db.Timestamp(0)
+  vehicles          vehicles                   @relation(fields: [VehicleID], references: [VehicleID], onDelete: Cascade)
+  inspections       roadworthiness?            @relation(fields: [InspectionID], references: [InspectionID])
+  officer           users?                     @relation("AlertOfficer", fields: [AssignedOfficer], references: [UserID])
+
+  @@index([VehicleID], map: "idx_alert_vehicle")
+  @@index([Status], map: "idx_alert_status")
+  @@index([Priority], map: "idx_alert_priority")
 }
 
 enum notifications_Type {
@@ -335,4 +405,62 @@ enum ai_audit_logs_Severity {
   Medium
   Low
   Info
+}
+
+enum analytics_data_Type {
+  Traffic_Hotspot     @map("Traffic Hotspot")
+  Violation_Trends    @map("Violation Trends")
+  Payment_Analytics   @map("Payment Analytics")
+  Officer_Performance @map("Officer Performance")
+  Temporal_Analysis   @map("Temporal Analysis")
+  Geographical_Data   @map("Geographical Data")
+}
+
+enum analytics_data_Severity {
+  Critical
+  High
+  Medium
+  Low
+  Info
+}
+
+enum fine_modifications_Reason {
+  Administrative_Error  @map("Administrative Error")
+  Court_Ordered        @map("Court Ordered")
+  Senior_Officer_Review @map("Senior Officer Review")
+  Hardship_Case        @map("Hardship Case")
+  Policy_Exception     @map("Policy Exception")
+  System_Error         @map("System Error")
+  Other
+}
+
+enum fine_modifications_Status {
+  Pending_Review       @map("Pending Review")
+  Approved
+  Rejected
+  Under_Investigation  @map("Under Investigation")
+  Escalated
+}
+
+enum inspection_alerts_Type {
+  Expired_Inspection   @map("Expired Inspection")
+  Failed_Inspection    @map("Failed Inspection")
+  Overdue_Inspection   @map("Overdue Inspection")
+  Critical_Safety_Issue @map("Critical Safety Issue")
+  Fraudulent_Certificate @map("Fraudulent Certificate")
+}
+
+enum inspection_alerts_Priority {
+  Critical
+  High
+  Medium
+  Low
+}
+
+enum inspection_alerts_Status {
+  Active
+  Assigned
+  In_Progress         @map("In Progress")
+  Resolved
+  Dismissed
 }

@@ -32,7 +32,8 @@ export function useAuth() {
     // role-based redirect
     const role = json.user?.Role || ''
     if (role === 'System Administrator' || role === 'Government Authority') router.push('/admin')
-    else if (role === 'Traffic Officer' || role === 'Roadworthiness Inspector') router.push('/office')
+    else if (role === 'Traffic Officer') router.push('/office')
+    else if (role === 'Roadworthiness Inspector') router.push('/roadworthiness')
     else router.push('/user')
 
     return json.user

@@ -4,7 +4,7 @@ import { verifySession, COOKIE_NAME } from './src/lib/auth'
 
 export function middleware(req: NextRequest) {
   const url = req.nextUrl.clone()
-  const protectedPaths = ['/admin', '/office']
+  const protectedPaths = ['/admin', '/office', '/roadworthiness']
   if (!protectedPaths.some(p => url.pathname.startsWith(p))) return NextResponse.next()
 
   const token = req.cookies.get(COOKIE_NAME)?.value
@@ -24,5 +24,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/office/:path*']
+  matcher: ['/admin/:path*', '/office/:path*', '/roadworthiness/:path*']
 }
