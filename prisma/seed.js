@@ -173,6 +173,77 @@ async function main() {
     }
   }
 
+  // Seed roadworthiness inspection history
+  console.log('\nSeeding roadworthiness inspection history...')
+  const inspectionData = [
+    {
+      vehicleReg: 'AA 12 BC GP',
+      status: 'Not_Roadworthy',
+      inspectionDate: new Date('2025-11-20'),
+      notes: 'Brake pads worn down, tire tread insufficient',
+      nextInspectionDate: new Date('2025-11-27')
+    },
+    {
+      vehicleReg: 'FB 34 HJ GP', 
+      status: 'Roadworthy',
+      inspectionDate: new Date('2025-11-18'),
+      notes: 'All systems functioning properly',
+      nextInspectionDate: new Date('2026-11-18')
+    },
+    {
+      vehicleReg: 'GK 22 XY GP',
+      status: 'Roadworthy',
+      inspectionDate: new Date('2025-11-15'),
+      notes: 'Minor cosmetic issues, mechanically sound',
+      nextInspectionDate: new Date('2026-11-15')
+    },
+    {
+      vehicleReg: 'DV 88 LK GP',
+      status: 'Not_Roadworthy',
+      inspectionDate: new Date('2025-11-10'),
+      notes: 'Needs follow-up inspection for exhaust system',
+      nextInspectionDate: new Date('2025-11-25')
+    },
+    {
+      vehicleReg: 'LP 56 TK GP',
+      status: 'Roadworthy',
+      inspectionDate: new Date('2025-11-12'),
+      notes: 'Passed all safety checks',
+      nextInspectionDate: new Date('2026-11-12')
+    }
+  ]
+
+  for (const inspection of inspectionData) {
+    try {
+      const vehicle = await prisma.vehicles.findUnique({
+        where: { RegistrationNumber: inspection.vehicleReg }
+      })
+
+      if (vehicle) {
+        await prisma.roadworthiness.create({
+          data: {
+            VehicleID: vehicle.VehicleID,
+            InspectionDate: inspection.inspectionDate,
+            InspectorID: '8202025049083', // Peter Inspector
+            Status: inspection.status,
+            Notes: inspection.notes,
+            NextInspectionDate: inspection.nextInspectionDate
+          }
+        })
+
+        // Update vehicle status to match latest inspection
+        await prisma.vehicles.update({
+          where: { VehicleID: vehicle.VehicleID },
+          data: { RoadworthyStatus: inspection.status }
+        })
+
+        console.log(`Created inspection for ${inspection.vehicleReg} with status ${inspection.status}`)
+      }
+    } catch (err) {
+      console.error(`Failed to create inspection for ${inspection.vehicleReg}:`, err.message || err)
+    }
+  }
+
   // Seed some sample violations and notifications for demo
   console.log('\nSeeding sample violations and notifications...')
   const sampleViolations = [

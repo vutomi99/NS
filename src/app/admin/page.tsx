@@ -37,7 +37,7 @@ import {
   Security,
   Warning,
   CheckCircle,
-  Error,
+  Error as ErrorIcon,
   Visibility,
   Flag,
   TrendingUp,
@@ -300,7 +300,7 @@ export default function AdminPage() {
                   <Typography variant="h4">{stats.confirmedFraud}</Typography>
                   <Typography variant="body2">Confirmed Fraud</Typography>
                 </Box>
-                <Error sx={{ fontSize: 40, opacity: 0.7 }} />
+                <ErrorIcon sx={{ fontSize: 40, opacity: 0.7 }} />
               </Box>
             </CardContent>
           </Card>

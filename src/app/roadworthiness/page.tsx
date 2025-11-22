@@ -127,6 +127,7 @@ export default function RoadworthinessPage() {
 
   const fetchData = async () => {
     try {
+      console.log('Starting fetchData...');
       setLoading(true);
       setError(null);
 
@@ -144,9 +145,16 @@ export default function RoadworthinessPage() {
       const inspectionsData = await inspectionsResponse.json();
       const alertsData = await alertsResponse.json();
 
+      console.log('Fetched vehicles data:', vehiclesData.vehicles);
+      console.log('Setting vehicles state with', (vehiclesData.vehicles || []).length, 'vehicles');
+      
       setVehicles(vehiclesData.vehicles || []);
       setInspections(inspectionsData.inspections || []);
       setAlerts(alertsData.alerts || []);
+      
+      // Debug logging
+      console.log('Fetched inspections:', inspectionsData.inspections);
+      console.log('Total inspections count:', (inspectionsData.inspections || []).length);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
@@ -193,6 +201,11 @@ export default function RoadworthinessPage() {
   const handleUpdateVehicleStatus = async () => {
     if (!vehicleToEdit) return;
 
+    console.log('Updating vehicle status:', {
+      vehicleId: vehicleToEdit.VehicleID,
+      currentStatus: vehicleToEdit.RoadworthyStatus
+    });
+
     try {
       const response = await fetch(`/api/roadworthiness/vehicles/${vehicleToEdit.VehicleID}`, {
         method: 'PUT',
@@ -203,13 +216,21 @@ export default function RoadworthinessPage() {
         })
       });
 
-      if (!response.ok) throw new Error('Failed to update vehicle status');
+      console.log('Update response status:', response.status);
+      const responseData = await response.json();
+      console.log('Update response data:', responseData);
+
+      if (!response.ok) {
+        throw new Error(responseData.error || 'Failed to update vehicle status');
+      }
 
       setSuccessMessage('Vehicle status updated successfully');
       setEditDialog(false);
       setVehicleToEdit(null);
+      console.log('Refreshing data after update...');
       await fetchData(); // Refresh the data
     } catch (err) {
+      console.error('Update error:', err);
       setError(err instanceof Error ? err.message : 'Failed to update vehicle status');
     }
   };
@@ -633,9 +654,7 @@ export default function RoadworthinessPage() {
       {/* Vehicle History Dialog */}
       <Dialog open={historyDialog} onClose={() => setHistoryDialog(false)} maxWidth="md" fullWidth>
         <DialogTitle>
-          <Typography variant="h6">
-            Inspection History - {selectedVehicle?.RegistrationNumber}
-          </Typography>
+          Inspection History - {selectedVehicle?.RegistrationNumber}
         </DialogTitle>
         <DialogContent>
           {selectedVehicle && (
@@ -655,15 +674,16 @@ export default function RoadworthinessPage() {
                   </Typography>
                 </Grid>
                 <Grid item xs={6}>
-                  <Typography variant="body2">
-                    <strong>Current Status:</strong> 
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Typography variant="body2">
+                      <strong>Current Status:</strong>
+                    </Typography>
                     <Chip
                       label={selectedVehicle.RoadworthyStatus.replace(/_/g, ' ')}
                       color={getStatusColor(selectedVehicle.RoadworthyStatus)}
                       size="small"
-                      sx={{ ml: 1 }}
                     />
-                  </Typography>
+                  </Box>
                 </Grid>
               </Grid>
 
@@ -684,9 +704,15 @@ export default function RoadworthinessPage() {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {inspections
-                      .filter(inspection => inspection.VehicleID === selectedVehicle.VehicleID)
-                      .map((inspection) => (
+                    {(() => {
+                      const filteredInspections = inspections
+                        .filter(inspection => inspection.VehicleID === selectedVehicle.VehicleID);
+                      
+                      console.log('Selected Vehicle ID:', selectedVehicle?.VehicleID);
+                      console.log('All inspections:', inspections);
+                      console.log('Filtered inspections for vehicle:', filteredInspections);
+                      
+                      return filteredInspections.map((inspection) => (
                         <TableRow key={inspection.InspectionID}>
                           <TableCell>
                             {new Date(inspection.InspectionDate).toLocaleDateString()}
@@ -711,9 +737,11 @@ export default function RoadworthinessPage() {
                             </Typography>
                           </TableCell>
                         </TableRow>
-                      ))
-                    }
-                    {inspections.filter(inspection => inspection.VehicleID === selectedVehicle.VehicleID).length === 0 && (
+                      ));
+                    })()}
+                    {(() => {
+                      const filteredCount = inspections.filter(inspection => inspection.VehicleID === selectedVehicle.VehicleID).length;
+                      return filteredCount === 0 && (
                       <TableRow>
                         <TableCell colSpan={5} align="center">
                           <Typography variant="body2" color="text.secondary">
@@ -721,7 +749,8 @@ export default function RoadworthinessPage() {
                           </Typography>
                         </TableCell>
                       </TableRow>
-                    )}
+                    );
+                    })()}
                   </TableBody>
                 </Table>
               </TableContainer>
@@ -736,9 +765,7 @@ export default function RoadworthinessPage() {
       {/* Edit Vehicle Dialog */}
       <Dialog open={editDialog} onClose={() => setEditDialog(false)} maxWidth="sm" fullWidth>
         <DialogTitle>
-          <Typography variant="h6">
-            Update Vehicle Status - {vehicleToEdit?.RegistrationNumber}
-          </Typography>
+          Update Vehicle Status - {vehicleToEdit?.RegistrationNumber}
         </DialogTitle>
         <DialogContent>
           {vehicleToEdit && (
