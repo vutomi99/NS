@@ -242,11 +242,11 @@ export default function ViolationEvidencePage() {
                   <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 2 }}>
                     <Box>
                       <Typography color="text.secondary" variant="body2">Speed Limit</Typography>
-                      <Typography variant="h6">{evidence.speedLimit} mph</Typography>
+                      <Typography variant="h6">{evidence.speedLimit} km/h</Typography>
                     </Box>
                     <Box>
                       <Typography color="text.secondary" variant="body2">Recorded Speed</Typography>
-                      <Typography variant="h6" color="error">{evidence.recordedSpeed} mph</Typography>
+                      <Typography variant="h6" color="error">{evidence.recordedSpeed} km/h</Typography>
                     </Box>
                   </Box>
 

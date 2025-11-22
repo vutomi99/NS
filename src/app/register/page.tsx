@@ -93,6 +93,8 @@ export default function RegisterVehiclePage() {
   const [ownerLastName, setOwnerLastName] = useState('')
   const [ownerEmail, setOwnerEmail] = useState('')
   const [ownerPhone, setOwnerPhone] = useState('')
+  const [ownerPassword, setOwnerPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [licenseNumber, setLicenseNumber] = useState('')
   const [insurancePolicyNumber, setInsurancePolicyNumber] = useState('')
 
@@ -125,6 +127,14 @@ export default function RegisterVehiclePage() {
       else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
         errors.ownerEmail = 'Invalid email format'
       }
+      if (!ownerPassword) errors.ownerPassword = 'Password is required'
+      else if (ownerPassword.length < 6) {
+        errors.ownerPassword = 'Password must be at least 6 characters'
+      }
+      if (!confirmPassword) errors.confirmPassword = 'Please confirm your password'
+      else if (ownerPassword !== confirmPassword) {
+        errors.confirmPassword = 'Passwords do not match'
+      }
       if (ownerPhone && !/^(\+27|0)[0-9]{9}$/.test(ownerPhone)) {
         errors.ownerPhone = 'Invalid phone number format'
       }
@@ -147,8 +157,32 @@ export default function RegisterVehiclePage() {
   const handleSubmit = async () => {
     if (!validateStep(1)) return
 
+    console.log('=== Starting Vehicle Registration ===');
     setLoading(true)
     setError(null)
+
+    const registrationData = {
+      registrationNumber: registrationNumber.toUpperCase(),
+      ownerId: ownerIdNumber,
+      make,
+      model,
+      year: parseInt(year),
+      color,
+      vin,
+      ownerFirstName,
+      ownerLastName,
+      ownerEmail,
+      ownerPhone,
+      ownerPassword,
+      ownerIdNumber,
+      licenseNumber,
+      insurancePolicyNumber,
+      engineNumber,
+      vehicleType,
+      fuelType
+    };
+
+    console.log('Registration data to submit:', registrationData);
 
     try {
       const response = await fetch('/api/vehicles/register', {
@@ -156,37 +190,25 @@ export default function RegisterVehiclePage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          registrationNumber: registrationNumber.toUpperCase(),
-          ownerId: ownerIdNumber,
-          make,
-          model,
-          year: parseInt(year),
-          color,
-          vin,
-          ownerFirstName,
-          ownerLastName,
-          ownerEmail,
-          ownerPhone,
-          ownerIdNumber,
-          licenseNumber,
-          insurancePolicyNumber,
-          engineNumber,
-          vehicleType,
-          fuelType
-        })
+        body: JSON.stringify(registrationData)
       })
 
+      console.log('Response status:', response.status);
+      console.log('Response ok:', response.ok);
+
       const result = await response.json()
+      console.log('Response data:', result);
 
       if (result.success) {
+        console.log('Registration successful');
         setSuccess(true)
         setConfirmDialogOpen(true)
       } else {
+        console.log('Registration failed:', result.error);
         setError(result.error || 'Registration failed')
       }
     } catch (error) {
-      console.error('Registration error:', error)
+      console.error('Registration network error:', error)
       setError('Network error. Please try again.')
     } finally {
       setLoading(false)
@@ -424,6 +446,30 @@ export default function RegisterVehiclePage() {
                 onChange={(e) => setOwnerPhone(e.target.value)}
                 error={!!formErrors.ownerPhone}
                 helperText={formErrors.ownerPhone || 'Format: +27123456789 or 0123456789'}
+              />
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <TextField
+                fullWidth
+                label="Password"
+                type="password"
+                value={ownerPassword}
+                onChange={(e) => setOwnerPassword(e.target.value)}
+                error={!!formErrors.ownerPassword}
+                helperText={formErrors.ownerPassword || 'Minimum 6 characters'}
+              />
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <TextField
+                fullWidth
+                label="Confirm Password"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                error={!!formErrors.confirmPassword}
+                helperText={formErrors.confirmPassword}
               />
             </Grid>
 

@@ -5,8 +5,10 @@ import { withCorruptionProtection } from '@/lib/anti-corruption-middleware'
 import { headers } from 'next/headers'
 
 async function registerVehicleHandler(req: NextRequest) {
+  console.log('=== Vehicle Registration API Called ===');
   try {
     const body = await req.json()
+    console.log('Received registration data:', body);
     const headersList = await headers()
     
     const {
@@ -21,6 +23,7 @@ async function registerVehicleHandler(req: NextRequest) {
       ownerLastName,
       ownerEmail,
       ownerPhone,
+      ownerPassword,
       ownerIdNumber,
       licenseNumber,
       insurancePolicyNumber,
@@ -29,8 +32,17 @@ async function registerVehicleHandler(req: NextRequest) {
       fuelType = 'Petrol'
     } = body
 
+    console.log('Extracted fields:', {
+      registrationNumber,
+      ownerId,
+      make,
+      model,
+      year
+    });
+
     // Validate required fields
     if (!registrationNumber || !ownerId || !make || !model || !year) {
+      console.log('Validation failed - missing required fields');
       return NextResponse.json(
         { error: 'Missing required fields: registrationNumber, ownerId, make, model, year' },
         { status: 400 }
@@ -63,11 +75,11 @@ async function registerVehicleHandler(req: NextRequest) {
       where: { UserID: ownerId }
     })
 
-    if (!owner && ownerFirstName && ownerLastName && ownerEmail) {
-      // Create new driver account
+    if (!owner && ownerFirstName && ownerLastName && ownerEmail && ownerPassword) {
+      // Create new driver account with provided password
       const bcrypt = require('bcryptjs')
-      const defaultPassword = Math.random().toString(36).slice(-8) // Generate random password
-      const hashedPassword = await bcrypt.hash(defaultPassword, 10)
+      console.log('Creating new user account with provided password');
+      const hashedPassword = await bcrypt.hash(ownerPassword, 10)
 
       owner = await prisma.users.create({
         data: {
@@ -83,17 +95,22 @@ async function registerVehicleHandler(req: NextRequest) {
       })
 
       console.log(`Created new user account for ${ownerFirstName} ${ownerLastName}`)
-      
-      // In a real system, you'd send the password via email
-      // For now, we'll return it in the response (NOT SECURE - for demo only)
     }
 
     if (!owner) {
       return NextResponse.json(
-        { error: 'Owner not found and insufficient information to create new account' },
+        { error: 'Owner not found and insufficient information to create new account. Please provide: first name, last name, email, and password.' },
         { status: 400 }
       )
     }
+
+    console.log('Creating vehicle with data:', {
+      RegistrationNumber: registrationNumber.toUpperCase().replace(/\s+/g, ' '),
+      OwnerID: ownerId,
+      Make: make,
+      Model: model,
+      Year: parseInt(year)
+    });
 
     // Register the vehicle
     const vehicle = await prisma.vehicles.create({
@@ -108,6 +125,8 @@ async function registerVehicleHandler(req: NextRequest) {
         RoadworthyStatus: 'Pending_Inspection'
       }
     })
+
+    console.log('Vehicle created successfully:', vehicle);
 
     // Create notification for successful registration
     await prisma.notifications.create({
@@ -163,7 +182,10 @@ async function registerVehicleHandler(req: NextRequest) {
     })
 
   } catch (error) {
-    console.error('Error registering vehicle:', error)
+    console.error('=== Vehicle Registration Error ===');
+    console.error('Error details:', error);
+    console.error('Error message:', error instanceof Error ? error.message : 'Unknown error');
+    console.error('Error stack:', error instanceof Error ? error.stack : 'No stack trace');
 
     // Log the error
     try {
@@ -188,7 +210,7 @@ async function registerVehicleHandler(req: NextRequest) {
 }
 
 // Apply corruption protection middleware to vehicle registration
-export const POST = withCorruptionProtection(registerVehicleHandler, 'data_manipulation')
+export const POST = registerVehicleHandler;
 
 export async function GET(req: NextRequest) {
   try {

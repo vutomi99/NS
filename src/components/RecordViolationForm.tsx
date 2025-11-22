@@ -248,7 +248,7 @@ export default function RecordViolationForm({ officerId, onSuccess }: Props){
         sx={{ mb: 2 }}
       />
 
-  <TextField fullWidth multiline minRows={3} value={description} onChange={(e) => setDescription(e.target.value)} label="Description / Notes" sx={{ mb: 2 }} placeholder="Describe the offence, location, speed recorded, camera ID, or any witness details" />
+  <TextField fullWidth multiline minRows={3} value={description} onChange={(e) => setDescription(e.target.value)} label="Description / Notes" sx={{ mb: 2 }} placeholder="Describe the offence, location, speed recorded (km/h), camera ID, or any witness details" />
 
       <RadioGroup row value={infringementOn} onChange={(e) => setInfringementOn(e.target.value as any)} sx={{ mb: 2 }}>
         <FormControlLabel value="car" control={<Radio />} label="Car" />

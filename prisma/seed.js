@@ -270,7 +270,7 @@ async function main() {
 
         // create notification for vehicle owner
         if (vehicle) {
-          await prisma.notifications.create({ data: { UserID: sv.VehicleOwnerID, Type: 'New_Fine', Title: 'New fine issued', Message: `A new fine was issued for ${sv.VehicleRegistration}` } })
+          await prisma.notifications.create({ data: { UserID: sv.VehicleOwnerID, Type: 'New_Fine', Title: 'New fine issued', Message: `A new fine of R${sv.FineAmount} was issued for ${sv.VehicleRegistration}` } })
         }
       }
     } catch (err) {
